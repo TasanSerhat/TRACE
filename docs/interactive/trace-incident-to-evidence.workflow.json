@@ -1,0 +1,490 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "TRACE — From Incident to Evidence",
+    "subtitle": "Simulated flight investigation walkthrough · illustrative data only",
+    "output": "docs/presentation/interactive/trace-incident-to-evidence.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "legend": {
+      "mode": "auto",
+      "entries": {
+        "external": {
+          "label": "Incident trigger & intake"
+        },
+        "database": {
+          "label": "Simulated flight sources & report"
+        },
+        "frontend": {
+          "label": "TRACE parallel checks"
+        },
+        "backend": {
+          "label": "Consistent / health findings"
+        },
+        "security": {
+          "label": "Suspicious deviation alert"
+        },
+        "messagebus": {
+          "label": "Forensic summary & timeline"
+        }
+      }
+    },
+    "views": [
+      {
+        "id": "main-story",
+        "label": "Full investigation path",
+        "focus": [
+          "incident",
+          "fdr",
+          "telemetry",
+          "navigation",
+          "record_set",
+          "consistency",
+          "altitude_agree",
+          "nav_deviation",
+          "findings_range",
+          "json_report"
+        ],
+        "note": "Follow simulated records from the incident through TRACE checks to the final forensic report."
+      },
+      {
+        "id": "incident-sources",
+        "label": "1–2 · Incident & 3 sources",
+        "focus": [
+          "incident",
+          "fdr",
+          "telemetry",
+          "navigation",
+          "record_set"
+        ],
+        "note": "After an incident, investigators collect three independent simulated flight data streams."
+      },
+      {
+        "id": "parallel-checks",
+        "label": "3 · Three TRACE checks",
+        "focus": [
+          "record_set",
+          "integrity",
+          "continuity",
+          "consistency"
+        ],
+        "note": "TRACE checks Integrity, Continuity, and Cross-source Consistency in parallel."
+      },
+      {
+        "id": "altitude-finding",
+        "label": "4 · Altitude deviation (±50 ft)",
+        "focus": [
+          "consistency",
+          "altitude_agree",
+          "nav_deviation"
+        ],
+        "note": "Illustrative case: FDR (10,020 ft) and Telemetry (10,018 ft) agree, while Navigation (7,420 ft) deviates."
+      },
+      {
+        "id": "forensic-outputs",
+        "label": "5 · Forensic result",
+        "focus": [
+          "findings_range",
+          "evidence_summary",
+          "status_timeline",
+          "json_report"
+        ],
+        "note": "Outputs show affected sources, record ranges, a color-coded timeline, and a repeatable JSON report."
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "story",
+      "label": "Investigation Journey · All flight values below are simulated and illustrative"
+    }
+  ],
+  "phases": [
+    {
+      "id": "p1",
+      "label": "1. Flight Incident",
+      "fromCol": 0,
+      "toCol": 0
+    },
+    {
+      "id": "p2",
+      "label": "2. Evidence Collection",
+      "fromCol": 1,
+      "toCol": 1
+    },
+    {
+      "id": "p3",
+      "label": "3. TRACE Investigation",
+      "fromCol": 2,
+      "toCol": 3,
+      "variant": "emphasis"
+    },
+    {
+      "id": "p4",
+      "label": "4. Evidence Findings",
+      "fromCol": 4,
+      "toCol": 4,
+      "variant": "security"
+    },
+    {
+      "id": "p5",
+      "label": "5. Forensic Result",
+      "fromCol": 5,
+      "toCol": 5,
+      "variant": "dashed"
+    }
+  ],
+  "mainPath": [
+    "incident",
+    "telemetry",
+    "record_set",
+    "consistency",
+    "nav_deviation",
+    "json_report"
+  ],
+  "nodes": [
+    {
+      "id": "incident",
+      "lane": "story",
+      "col": 0,
+      "yOffset": 0,
+      "type": "external",
+      "icon": "flag",
+      "emphasis": true,
+      "label": "Flight Incident",
+      "sublabel": "Can records be trusted?",
+      "tag": "Simulated case",
+      "explanation": "An incident occurs and digital flight records are gathered. Before drawing conclusions, investigators must verify whether those records are intact, complete, and consistent across sources. TRACE evaluates record reliability; it does not determine the root cause of an incident."
+    },
+    {
+      "id": "fdr",
+      "lane": "story",
+      "col": 1,
+      "yOffset": -122,
+      "type": "database",
+      "icon": "database",
+      "label": "Flight Data Recorder",
+      "sublabel": "FDR · 10,020 ft sample",
+      "tag": "Simulated source",
+      "explanation": "Independent simulated Flight Data Recorder (FDR) stream. In this illustrative example, FDR records an altitude of 10,020 ft at the inspected timestamp."
+    },
+    {
+      "id": "telemetry",
+      "lane": "story",
+      "col": 1,
+      "yOffset": 0,
+      "type": "database",
+      "icon": "active",
+      "label": "Telemetry",
+      "sublabel": "Downlink · 10,018 ft",
+      "tag": "Simulated source",
+      "explanation": "Independent simulated telemetry stream transmitted during flight. In this illustrative example, Telemetry records 10,018 ft at the same timestamp—closely matching FDR."
+    },
+    {
+      "id": "navigation",
+      "lane": "story",
+      "col": 1,
+      "yOffset": 122,
+      "type": "database",
+      "icon": "clock",
+      "label": "Navigation",
+      "sublabel": "Nav feed · 7,420 ft",
+      "tag": "Simulated source",
+      "explanation": "Independent simulated navigation data stream. In this illustrative example, Navigation records 7,420 ft at the same moment—far lower than both FDR and Telemetry."
+    },
+    {
+      "id": "record_set",
+      "lane": "story",
+      "col": 2,
+      "yOffset": 0,
+      "type": "external",
+      "icon": "briefcase",
+      "label": "Collected Records",
+      "sublabel": "3 independent streams",
+      "tag": "Audit input",
+      "explanation": "All three simulated streams enter TRACE together so every source is audited for integrity and continuity, and compared side by side for physical consistency."
+    },
+    {
+      "id": "integrity",
+      "lane": "story",
+      "col": 3,
+      "yOffset": -122,
+      "type": "frontend",
+      "icon": "security",
+      "label": "Integrity",
+      "sublabel": "Alter, insert, delete, reorder",
+      "tag": "Check 1",
+      "explanation": "Checks every stream for modified, inserted, deleted, reordered, or duplicated records using cryptographic hash chains and signed checkpoints."
+    },
+    {
+      "id": "continuity",
+      "lane": "story",
+      "col": 3,
+      "yOffset": 0,
+      "type": "frontend",
+      "icon": "active",
+      "label": "Continuity",
+      "sublabel": "Gaps & backup check",
+      "tag": "Check 2",
+      "explanation": "Identifies missing record intervals and checks whether corresponding data exists in another source. TRACE reports backup availability; it cannot recover cryptographically lost records."
+    },
+    {
+      "id": "consistency",
+      "lane": "story",
+      "col": 3,
+      "yOffset": 122,
+      "type": "frontend",
+      "icon": "decision",
+      "label": "Cross-source Consistency",
+      "sublabel": "Compare readings (±50 ft)",
+      "tag": "Check 3",
+      "explanation": "Compares simultaneous measurements across independent sources within an allowed tolerance (illustrative altitude threshold: ±50 ft) to spot records that are intact yet physically contradictory."
+    },
+    {
+      "id": "record_health",
+      "lane": "story",
+      "col": 4,
+      "yOffset": -122,
+      "type": "backend",
+      "icon": "success",
+      "label": "Integrity & Gap Status",
+      "sublabel": "Tamper & missing ranges",
+      "tag": "Per-source log",
+      "explanation": "Records any detected tampering, ordering anomalies, duplicates, or missing intervals along with whether another source covers the gap. Lost records cannot be cryptographically reconstructed."
+    },
+    {
+      "id": "altitude_agree",
+      "lane": "story",
+      "col": 4,
+      "yOffset": 0,
+      "type": "backend",
+      "icon": "success",
+      "label": "FDR & Telemetry Agree",
+      "sublabel": "10,020 vs 10,018 ft",
+      "tag": "Within ±50 ft",
+      "explanation": "Illustrative simulated comparison: FDR (10,020 ft) and Telemetry (10,018 ft) differ by only 2 ft, well inside the ±50 ft allowed difference."
+    },
+    {
+      "id": "nav_deviation",
+      "lane": "story",
+      "col": 4,
+      "yOffset": 122,
+      "type": "security",
+      "icon": "failure",
+      "emphasis": true,
+      "label": "Navigation Deviates",
+      "sublabel": "7,420 ft (~2,600 ft low)",
+      "tag": "Suspect deviation",
+      "explanation": "Illustrative simulated finding: Navigation reports 7,420 ft while FDR and Telemetry agree near 10,020 ft (±50 ft allowed). This indicates a suspicious source deviation—a signal for investigators to examine Navigation—not definitive proof of malicious tampering or incident root cause."
+    },
+    {
+      "id": "findings_range",
+      "lane": "story",
+      "col": 5,
+      "yOffset": -144,
+      "type": "messagebus",
+      "icon": "flag",
+      "label": "Source & Range Findings",
+      "sublabel": "Source + record span",
+      "tag": "Exact intervals",
+      "explanation": "Pinpoints each finding with the affected source, start and end record range, event time, and expected versus observed values."
+    },
+    {
+      "id": "evidence_summary",
+      "lane": "story",
+      "col": 5,
+      "yOffset": -48,
+      "type": "messagebus",
+      "icon": "briefcase",
+      "label": "Evidence Summary",
+      "sublabel": "Plain-language overview",
+      "tag": "Investigator brief",
+      "explanation": "Gives investigators a concise overview of verified ranges, flagged source deviations, and unrecoverable gaps so they know which records can be relied upon."
+    },
+    {
+      "id": "status_timeline",
+      "lane": "story",
+      "col": 5,
+      "yOffset": 48,
+      "type": "messagebus",
+      "icon": "calendar",
+      "label": "Color-Coded Timeline",
+      "sublabel": "Green · Yellow · Red",
+      "tag": "Visual status",
+      "explanation": "Displays flight intervals by reliability status: Green (verified), Yellow (cross-source deviation), and Red (integrity or continuity violation)."
+    },
+    {
+      "id": "json_report",
+      "lane": "story",
+      "col": 5,
+      "yOffset": 144,
+      "type": "database",
+      "icon": "database",
+      "label": "JSON Forensic Report",
+      "sublabel": "Structured audit file",
+      "tag": "Repeatable output",
+      "explanation": "Machine-readable forensic JSON report capturing all findings and supporting evidence fields for repeatable, verifiable review."
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-inc-fdr",
+      "from": "incident",
+      "to": "fdr",
+      "variant": "default"
+    },
+    {
+      "id": "e-inc-tel",
+      "from": "incident",
+      "to": "telemetry",
+      "variant": "default",
+      "role": "main"
+    },
+    {
+      "id": "e-inc-nav",
+      "from": "incident",
+      "to": "navigation",
+      "variant": "default"
+    },
+    {
+      "id": "e-fdr-set",
+      "from": "fdr",
+      "to": "record_set",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-tel-set",
+      "from": "telemetry",
+      "to": "record_set",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "id": "e-nav-set",
+      "from": "navigation",
+      "to": "record_set",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-set-int",
+      "from": "record_set",
+      "to": "integrity",
+      "variant": "default"
+    },
+    {
+      "id": "e-set-cont",
+      "from": "record_set",
+      "to": "continuity",
+      "variant": "default"
+    },
+    {
+      "id": "e-set-cons",
+      "from": "record_set",
+      "to": "consistency",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "id": "e-int-health",
+      "from": "integrity",
+      "to": "record_health",
+      "variant": "default",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e-cont-health",
+      "from": "continuity",
+      "to": "record_health",
+      "variant": "default",
+      "fromSide": "right",
+      "toSide": "bottom"
+    },
+    {
+      "id": "e-cons-agree",
+      "from": "consistency",
+      "to": "altitude_agree",
+      "label": "2 ft diff",
+      "variant": "default",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "e-cons-dev",
+      "from": "consistency",
+      "to": "nav_deviation",
+      "label": "> ±50 ft",
+      "variant": "security",
+      "role": "main"
+    },
+    {
+      "id": "e-health-find",
+      "from": "record_health",
+      "to": "findings_range",
+      "variant": "default"
+    },
+    {
+      "id": "e-agree-sum",
+      "from": "altitude_agree",
+      "to": "evidence_summary",
+      "variant": "default"
+    },
+    {
+      "id": "e-dev-time",
+      "from": "nav_deviation",
+      "to": "status_timeline",
+      "label": "Yellow flag",
+      "variant": "security",
+      "toSide": "left"
+    },
+    {
+      "id": "e-dev-json",
+      "from": "nav_deviation",
+      "to": "json_report",
+      "label": "Evidence",
+      "variant": "emphasis",
+      "role": "main",
+      "fromSide": "bottom",
+      "toSide": "left"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Why TRACE Exists",
+      "items": [
+        "After an incident, digital records can be altered, incomplete, or mutually contradictory",
+        "TRACE audits record reliability across Integrity, Continuity, and Cross-source Consistency",
+        "All flight sources and measurements shown here are simulated and illustrative"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Illustrative Altitude Comparison",
+      "items": [
+        "FDR: 10,020 ft · Telemetry: 10,018 ft (2 ft apart — within ±50 ft tolerance)",
+        "Navigation: 7,420 ft (~2,600 ft below both agreeing sources)",
+        "Even intact records can disagree physically; comparing sources surfaces the discrepancy"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "What a Deviation Means — and Does Not Mean",
+      "items": [
+        "Navigation is flagged as a suspicious source deviation to guide further investigation",
+        "A deviation is NOT definitive proof of malicious tampering (a faulty sensor can also cause it)",
+        "TRACE does not recover cryptographically lost records or determine incident root cause"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Forensic Outputs",
+      "items": [
+        "All findings combine affected source, record range, and observed vs. expected values",
+        "Investigators receive an evidence summary and a Green / Yellow / Red timeline",
+        "A structured JSON forensic report preserves repeatable evidence for review"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "af3efa9a-1448-45f2-b896-2f776ce84cec",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "C:\\Users\\Serhat\\TRACE\\docs\\presentation\\interactive\\trace-incident-to-evidence.workflow.json",
+  "output": "C:\\Users\\Serhat\\TRACE\\docs\\presentation\\interactive\\trace-incident-to-evidence.html",
+  "specification": {
+    "sha256": "a24879c8f034db98f523632251c86ff99f2a94469d99a913b8712f03c5f88045",
+    "bytes": 14746
+  },
+  "artifact": {
+    "sha256": "a1145261e99940d59678f735e0dc2fb1c622446a1d3bc5ec0cd6c366ea6770f6",
+    "bytes": 964951
+  }
+}

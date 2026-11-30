@@ -1,0 +1,828 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "TRACE — Layered Modular Monolith",
+    "subtitle": "Tamper-Resistant Record Audit & Cross-source Evidence Engine · single process, four layers, one-way dependencies",
+    "output": "docs/presentation/interactive/trace-system-architecture.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "https://github.com/TasanSerhat/TRACE",
+      "provider": "github",
+      "link_mode": "local-only",
+      "revision": "18166a080150ba5927fd30c9215bcb1a7249a6bf"
+    },
+    "legend": {
+      "mode": "all",
+      "entries": {
+        "external": {
+          "label": "Simulation / test generator (outside the audit engine)"
+        },
+        "security": {
+          "label": "Secure recording (simulated): SHA-256, Merkle, Ed25519"
+        },
+        "frontend": {
+          "label": "Presentation: CLI / dashboard"
+        },
+        "backend": {
+          "label": "Audit logic: Application and Domain components"
+        },
+        "database": {
+          "label": "Data / persistence: files and file adapters"
+        },
+        "messagebus": {
+          "label": "In-memory data object (AuditFinding)"
+        },
+        "cloud": {
+          "visible": false
+        }
+      }
+    },
+    "views": [
+      {
+        "id": "main-route",
+        "label": "Main processing route",
+        "focus": [
+          "store",
+          "ingestor",
+          "orch",
+          "integ",
+          "cont",
+          "cons",
+          "findings",
+          "exporter",
+          "report"
+        ],
+        "note": "Records → ingestion → orchestration → integrity / continuity / consistency → findings → forensic report."
+      },
+      {
+        "id": "simulation-recording",
+        "label": "Simulation + secure recording",
+        "focus": [
+          "gen",
+          "inj",
+          "chain",
+          "merkle",
+          "sig",
+          "store"
+        ],
+        "note": "Test generators only. They produce and tamper with the files the audit engine later reads."
+      },
+      {
+        "id": "audit-engine",
+        "label": "TRACE audit engine",
+        "focus": [
+          "ingestor",
+          "orch",
+          "integ",
+          "cont",
+          "cons"
+        ],
+        "note": "Ingestor, orchestrator and the three analyzers. In-process, stateless."
+      },
+      {
+        "id": "reporting",
+        "label": "Reporting",
+        "focus": [
+          "findings",
+          "exporter",
+          "report",
+          "timeline"
+        ],
+        "note": "Findings become a JSON forensic report and a GREEN / YELLOW / RED timeline."
+      },
+      {
+        "id": "layer-dependencies",
+        "label": "One-way layer dependencies",
+        "focus": [
+          "cli",
+          "orch",
+          "ingestor",
+          "integ",
+          "cont",
+          "cons",
+          "exporter"
+        ],
+        "note": "Upper layers call lower layers. Lower layers never reference upper layers."
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "gen",
+      "type": "external",
+      "label": "Flight data generator",
+      "sublabel": "FDR · TELEMETRY · NAVIGATION",
+      "tag": "Simulation",
+      "explanation": "Synthetic flight data generator. Produces simultaneous 1 Hz record streams for three sources (FDR, TELEMETRY, NAVIGATION) with altitude_ft and speed_kt values. It is a test-data component, not part of the audit engine.",
+      "sources": [
+        {
+          "path": "docs/SHARED_FORMATS.md",
+          "line": 6,
+          "end_line": 12,
+          "label": "Record format"
+        },
+        {
+          "path": "docs/SHARED_FORMATS.md",
+          "line": 71,
+          "label": "generate()"
+        }
+      ],
+      "pos": [
+        940,
+        410
+      ],
+      "size": [
+        210,
+        64
+      ]
+    },
+    {
+      "id": "inj",
+      "type": "external",
+      "label": "Fault / attack injector",
+      "sublabel": "scenarios S-01 … S-07",
+      "tag": "Simulation",
+      "explanation": "Plays the attacker. After recording, it modifies, deletes, forges, reorders or duplicates records and cuts the primary recorder, from outside the recorder. It writes what it did to labels.json, so detection and false-alarm rates can be measured automatically against ground truth.",
+      "sources": [
+        {
+          "path": "docs/SHARED_FORMATS.md",
+          "line": 52,
+          "label": "labels.json"
+        },
+        {
+          "path": "docs/SHARED_FORMATS.md",
+          "line": 73,
+          "label": "injector"
+        }
+      ],
+      "pos": [
+        940,
+        860
+      ],
+      "size": [
+        210,
+        64
+      ]
+    },
+    {
+      "id": "chain",
+      "type": "security",
+      "label": "Hash chain writer",
+      "sublabel": "prev_hash → hash, per source",
+      "tag": "SHA-256",
+      "explanation": "At recording time each record gets prev_hash (the previous record's hash in the same source) and its own hash = SHA-256 over prev_hash, sequence_no, timestamp, source_id and canonical data. The first record uses the all-zero genesis hash. compute_hash is the one shared copy used by recorder and verifier.",
+      "sources": [
+        {
+          "path": "src/trace_engine/contracts/hashing.py",
+          "line": 6,
+          "end_line": 21,
+          "label": "compute_hash"
+        },
+        {
+          "path": "docs/SHARED_FORMATS.md",
+          "line": 33,
+          "label": "Per-source chain"
+        }
+      ],
+      "pos": [
+        940,
+        520
+      ],
+      "size": [
+        210,
+        64
+      ]
+    },
+    {
+      "id": "merkle",
+      "type": "security",
+      "label": "Merkle checkpoint generator",
+      "sublabel": "root every N = 100 records",
+      "tag": "Merkle root",
+      "explanation": "Every N records (default 100) the record hashes of one source become Merkle leaves. The parent is SHA-256(left + right); an odd last node is duplicated. The result is a Merkle root for the range start_seq..end_seq.",
+      "sources": [
+        {
+          "path": "docs/SHARED_FORMATS.md",
+          "line": 36,
+          "end_line": 40,
+          "label": "Checkpoint rules"
+        },
+        {
+          "path": "src/trace_engine/contracts/models.py",
+          "line": 19,
+          "end_line": 24,
+          "label": "SignedCheckpoint"
+        }
+      ],
+      "pos": [
+        940,
+        630
+      ],
+      "size": [
+        210,
+        64
+      ]
+    },
+    {
+      "id": "sig",
+      "type": "security",
+      "label": "Ed25519 signature",
+      "sublabel": "signs the Merkle root",
+      "tag": "Ed25519",
+      "explanation": "The checkpoint's Merkle root is signed with Ed25519 (signature_hex over the raw root bytes). The trusted public key is stored in configs/default_rules.json, so a verifier can detect forged or re-chained records. Secrecy of the signing key is an assumption.",
+      "sources": [
+        {
+          "path": "docs/SHARED_FORMATS.md",
+          "line": 40,
+          "end_line": 41,
+          "label": "Signature + public key"
+        },
+        {
+          "path": "configs/default_rules.json",
+          "line": 3,
+          "label": "public_key_hex"
+        }
+      ],
+      "pos": [
+        940,
+        740
+      ],
+      "size": [
+        210,
+        64
+      ]
+    },
+    {
+      "id": "cli",
+      "type": "frontend",
+      "label": "AuditCLI / DashboardView",
+      "sublabel": "user input and report view",
+      "tag": "Presentation",
+      "explanation": "Takes audit file paths and rule configuration from the user and calls the orchestrator through runAudit(files, config). It depends only on the Application layer. It also shows the report and the color-coded timeline (FR-14, a stretch goal).",
+      "sources": [
+        {
+          "path": "ARCHITECTURE.md",
+          "line": 171,
+          "label": "Layer table"
+        }
+      ],
+      "pos": [
+        360,
+        50
+      ],
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "timeline",
+      "type": "frontend",
+      "label": "Status-coded timeline",
+      "sublabel": "GREEN · YELLOW · RED",
+      "tag": "FR-14",
+      "explanation": "Status per record range: GREEN = verified, YELLOW = cross-source deviation, RED = integrity or continuity violation. Shown through the CLI or a simple dashboard. FR-14 is a Should-level stretch goal in the group's MVP decision.",
+      "sources": [
+        {
+          "path": "src/trace_engine/contracts/codes.py",
+          "line": 25,
+          "end_line": 30,
+          "label": "TimelineStatus"
+        },
+        {
+          "path": "ARCHITECTURE.md",
+          "line": 171,
+          "label": "FR-14 in layer table"
+        }
+      ],
+      "pos": [
+        630,
+        50
+      ],
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "orch",
+      "type": "backend",
+      "label": "AuditOrchestrator",
+      "sublabel": "runAudit(files, config)",
+      "tag": "Application",
+      "explanation": "Coordinates the deterministic 6-step audit: load and validate rules, read sources in isolation, integrity and order checks on the raw stream, sort and de-duplicate, gap, recoverability and cross-consistency analysis, then merge findings and export. Isolates a corrupted source so healthy ones are still audited. Keeps no state between runs.",
+      "sources": [
+        {
+          "path": "ARCHITECTURE.md",
+          "line": 172,
+          "label": "Responsibility"
+        },
+        {
+          "path": "ARCHITECTURE.md",
+          "line": 215,
+          "end_line": 227,
+          "label": "6-step order"
+        },
+        {
+          "path": "docs/SHARED_FORMATS.md",
+          "line": 67,
+          "label": "run_audit"
+        }
+      ],
+      "pos": [
+        360,
+        190
+      ],
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "findings",
+      "type": "messagebus",
+      "label": "Audit findings",
+      "sublabel": "immutable AuditFinding list",
+      "tag": "In memory",
+      "explanation": "Every analyzer returns a list of immutable AuditFinding objects with finding code, source, start and end sequence, event time, expected and observed value, and message. The orchestrator merges them. There are 16 finding codes, for example HASH_CHAIN_MISMATCH, SEQUENCE_GAP_DETECTED and CROSS_SOURCE_DIVERGENCE.",
+      "sources": [
+        {
+          "path": "src/trace_engine/contracts/models.py",
+          "line": 27,
+          "end_line": 38,
+          "label": "AuditFinding"
+        },
+        {
+          "path": "src/trace_engine/contracts/codes.py",
+          "line": 6,
+          "end_line": 22,
+          "label": "FindingCode"
+        }
+      ],
+      "pos": [
+        360,
+        470
+      ],
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "integ",
+      "type": "backend",
+      "label": "IntegrityVerifier",
+      "sublabel": "chain + signed checkpoints",
+      "tag": "SHA-256 · Merkle · Ed25519",
+      "explanation": "Domain logic. Recomputes the SHA-256 hash chain (FR-04) and verifies Merkle roots and Ed25519 signatures of checkpoints (FR-05). It hides digest and Merkle details; callers only see findings such as INTEGRITY_VERIFIED, HASH_CHAIN_MISMATCH or CHECKPOINT_SIGNATURE_INVALID.",
+      "sources": [
+        {
+          "path": "ARCHITECTURE.md",
+          "line": 173,
+          "label": "Responsibility"
+        },
+        {
+          "path": "docs/SHARED_FORMATS.md",
+          "line": 68,
+          "label": "verify_integrity"
+        }
+      ],
+      "pos": [
+        90,
+        345
+      ],
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "cont",
+      "type": "backend",
+      "label": "ContinuityAnalyzer",
+      "sublabel": "order, gaps, recoverability",
+      "tag": "FR-06 – FR-08",
+      "explanation": "Domain logic. Detects order violations, time going backwards and duplicates on the raw stream, then sorts and de-duplicates and finds missing sequence ranges. Checks whether a gap can be recovered from a backup source (recoverable or unrecoverable). Sorting first avoids phantom gaps.",
+      "sources": [
+        {
+          "path": "ARCHITECTURE.md",
+          "line": 173,
+          "end_line": 182,
+          "label": "Responsibility"
+        },
+        {
+          "path": "docs/SHARED_FORMATS.md",
+          "line": 69,
+          "label": "continuity API"
+        }
+      ],
+      "pos": [
+        360,
+        345
+      ],
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "cons",
+      "type": "backend",
+      "label": "ConsistencyAnalyzer",
+      "sublabel": "cross-source sensor checks",
+      "tag": "FR-09 – FR-11",
+      "explanation": "Domain logic. Pairs sources in a time window (clock skew ±500 ms) and compares altitude (±50 ft) and speed (±5 kt). Reports divergences and flags a suspect source. If all three sources disagree it records an ambiguous conflict. It does not verify cryptography.",
+      "sources": [
+        {
+          "path": "ARCHITECTURE.md",
+          "line": 173,
+          "end_line": 182,
+          "label": "Responsibility"
+        },
+        {
+          "path": "src/trace_engine/contracts/models.py",
+          "line": 41,
+          "end_line": 49,
+          "label": "AuditRules defaults"
+        }
+      ],
+      "pos": [
+        630,
+        345
+      ],
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Record files + checkpoints",
+      "sublabel": "CSV / JSON on disk",
+      "tag": "File system",
+      "explanation": "Data at rest: per-source record files (fdr, telemetry, navigation as JSON or CSV) and checkpoints.json in one folder per scenario run. No DBMS is used. The generated output folder is git-ignored.",
+      "sources": [
+        {
+          "path": "docs/SHARED_FORMATS.md",
+          "line": 43,
+          "end_line": 55,
+          "label": "Files"
+        },
+        {
+          "path": ".gitignore",
+          "line": 14,
+          "label": "output/ ignored"
+        }
+      ],
+      "pos": [
+        360,
+        740
+      ],
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "ingestor",
+      "type": "database",
+      "label": "RecordIngestor",
+      "sublabel": "adapter: files → records",
+      "tag": "Data / Persistence",
+      "explanation": "Adapter that reads CSV or JSON, validates the schema and converts rows into immutable InternalRecord objects (and SignedCheckpoint objects). File format knowledge stays here. A corrupted source is logged and skipped. The orchestrator calls it via loadRecords(path).",
+      "sources": [
+        {
+          "path": "ARCHITECTURE.md",
+          "line": 183,
+          "label": "Responsibility"
+        },
+        {
+          "path": "docs/SHARED_FORMATS.md",
+          "line": 64,
+          "end_line": 65,
+          "label": "load_records"
+        },
+        {
+          "path": "src/trace_engine/contracts/models.py",
+          "line": 8,
+          "end_line": 15,
+          "label": "InternalRecord"
+        }
+      ],
+      "pos": [
+        90,
+        740
+      ],
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "exporter",
+      "type": "database",
+      "label": "ReportExporter",
+      "sublabel": "exportReport(findings) → JSON",
+      "tag": "Reporting",
+      "explanation": "Writes the merged findings as a structured audit report (FR-13). The orchestrator calls exportReport(findings).",
+      "sources": [
+        {
+          "path": "ARCHITECTURE.md",
+          "line": 184,
+          "label": "Responsibility"
+        },
+        {
+          "path": "docs/SHARED_FORMATS.md",
+          "line": 66,
+          "label": "export_report"
+        }
+      ],
+      "pos": [
+        360,
+        610
+      ],
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "report",
+      "type": "database",
+      "label": "Forensic JSON report",
+      "sublabel": "report.json · evidence fields",
+      "tag": "FR-13",
+      "explanation": "Final audit output on disk: a list of AuditFinding objects, each with finding code, source, range, event time, expected and observed value. Running the engine twice on the same input and rules should give the same report.",
+      "sources": [
+        {
+          "path": "docs/SHARED_FORMATS.md",
+          "line": 53,
+          "label": "report.json"
+        },
+        {
+          "path": "src/trace_engine/contracts/models.py",
+          "line": 27,
+          "end_line": 29,
+          "label": "Evidence fields"
+        }
+      ],
+      "pos": [
+        630,
+        610
+      ],
+      "size": [
+        190,
+        64
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "security-group",
+      "label": "Test generators: outside the audit engine",
+      "wraps": [
+        "gen",
+        "inj",
+        "chain",
+        "merkle",
+        "sig"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "1 · Presentation",
+      "wraps": [
+        "cli",
+        "timeline"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "2 · Application",
+      "wraps": [
+        "orch"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "3 · Domain / Business Logic",
+      "wraps": [
+        "integ",
+        "cont",
+        "cons"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "4 · Data / Persistence",
+      "wraps": [
+        "store",
+        "ingestor",
+        "exporter",
+        "report"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "gen-chain",
+      "from": "gen",
+      "to": "chain",
+      "label": "records"
+    },
+    {
+      "id": "chain-merkle",
+      "from": "chain",
+      "to": "merkle",
+      "label": "hashes"
+    },
+    {
+      "id": "merkle-sig",
+      "from": "merkle",
+      "to": "sig",
+      "label": "root"
+    },
+    {
+      "id": "sig-store",
+      "from": "sig",
+      "to": "store",
+      "label": "records + checkpoints",
+      "variant": "emphasis",
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "inj-store",
+      "from": "inj",
+      "to": "store",
+      "label": "tampers + labels",
+      "fromSide": "left",
+      "toSide": "bottom",
+      "via": [
+        [
+          455,
+          892
+        ]
+      ]
+    },
+    {
+      "id": "store-ingestor",
+      "from": "store",
+      "to": "ingestor",
+      "label": "CSV / JSON",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ingestor-orch",
+      "from": "ingestor",
+      "to": "orch",
+      "label": "InternalRecord",
+      "variant": "emphasis",
+      "fromSide": "left",
+      "toSide": "left",
+      "via": [
+        [
+          40,
+          772
+        ],
+        [
+          40,
+          222
+        ]
+      ]
+    },
+    {
+      "id": "cli-orch",
+      "from": "cli",
+      "to": "orch",
+      "label": "runAudit()"
+    },
+    {
+      "id": "orch-integ",
+      "from": "orch",
+      "to": "integ",
+      "label": "raw stream",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "orch-cont",
+      "from": "orch",
+      "to": "cont",
+      "label": "stream",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "orch-cons",
+      "from": "orch",
+      "to": "cons",
+      "label": "aligned",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "top"
+    },
+    {
+      "id": "integ-findings",
+      "from": "integ",
+      "to": "findings",
+      "label": "findings",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "left"
+    },
+    {
+      "id": "cont-findings",
+      "from": "cont",
+      "to": "findings",
+      "label": "findings",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "cons-findings",
+      "from": "cons",
+      "to": "findings",
+      "label": "findings",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "findings-exporter",
+      "from": "findings",
+      "to": "exporter",
+      "label": "merged findings",
+      "variant": "emphasis"
+    },
+    {
+      "id": "exporter-report",
+      "from": "exporter",
+      "to": "report",
+      "label": "writes",
+      "variant": "emphasis"
+    },
+    {
+      "id": "findings-timeline",
+      "from": "findings",
+      "to": "timeline",
+      "label": "status",
+      "fromSide": "right",
+      "toSide": "right",
+      "via": [
+        [
+          870,
+          502
+        ],
+        [
+          870,
+          82
+        ]
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Architecture",
+      "items": [
+        "Layered Modular Monolith: all audit components run in one process",
+        "Stateless: same input and rules give the same report",
+        "Microservices, serverless and P2P were considered and rejected"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Dependency rule",
+      "items": [
+        "Calls go downward only: Presentation → Application → Domain / Data",
+        "Domain analyzers receive InternalRecord and return AuditFinding",
+        "Data flows up only as return values"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Cryptography",
+      "items": [
+        "SHA-256 chains each record to the previous one, per source",
+        "Merkle root over N = 100 record hashes per checkpoint",
+        "Ed25519 signs the root; IntegrityVerifier checks it"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Implementation status",
+      "items": [
+        "Diagram shows the documented design (Feasibility Report v5, §4)",
+        "In the repo today only src/trace_engine/contracts is implemented",
+        "Layer packages and simulation are still empty placeholders"
+      ]
+    }
+  ]
+}
