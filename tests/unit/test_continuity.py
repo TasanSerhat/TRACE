@@ -1,7 +1,12 @@
 from trace_engine.contracts.codes import FindingCode
 from trace_engine.contracts.hashing import GENESIS_HASH, compute_hash
 from trace_engine.contracts.models import InternalRecord
-from trace_engine.domain.continuity import check_order, normalize
+from trace_engine.domain.continuity import (
+    check_continuity,
+    check_order,
+    check_recoverability,
+    normalize,
+)
 
 T0 = 1_700_000_000.0
 
@@ -137,3 +142,138 @@ def test_normalize_does_not_modify_input():
     before = list(stream)
     normalize(stream)
     assert stream == before
+
+
+# --- check_continuity (FR-07) ---
+
+
+def ranges(findings):
+    return [(f.finding_code, f.source_id, f.start_seq, f.end_seq) for f in findings]
+
+
+def test_continuous_stream_has_no_gaps():
+    assert check_continuity(make_stream(range(1, 101))) == []
+
+
+def test_empty_stream_has_no_gaps():
+    assert check_continuity([]) == []
+
+
+def test_missing_range_ac_04_1():
+    stream = make_stream([1199, 1200, 1245, 1246])
+    gaps = [f for f in check_continuity(stream) if f.start_seq > 1]
+    assert ranges(gaps) == [(FindingCode.SEQUENCE_GAP_DETECTED, "FDR", 1201, 1244)]
+    assert gaps[0].event_timestamp == T0 + 1200
+
+
+def test_record_deletion_s_02():
+    stream = make_stream(list(range(1, 1005)) + list(range(1021, 1031)))
+    assert ranges(check_continuity(stream)) == [
+        (FindingCode.SEQUENCE_GAP_DETECTED, "FDR", 1005, 1020)
+    ]
+
+
+def test_single_missing_record():
+    assert ranges(check_continuity(make_stream([1, 2, 4]))) == [
+        (FindingCode.SEQUENCE_GAP_DETECTED, "FDR", 3, 3)
+    ]
+
+
+def test_missing_records_at_start_of_stream():
+    assert ranges(check_continuity(make_stream([5, 6, 7]))) == [
+        (FindingCode.SEQUENCE_GAP_DETECTED, "FDR", 1, 4)
+    ]
+
+
+def test_truncation_needs_expected_last_seq():
+    stream = make_stream(range(1, 1451))
+    assert check_continuity(stream) == []
+    assert ranges(check_continuity(stream, expected_last_seq=2000)) == [
+        (FindingCode.SEQUENCE_GAP_DETECTED, "FDR", 1451, 2000)
+    ]
+
+
+def test_reordering_after_normalize_gives_no_phantom_gap_s_04():
+    raw = make_stream([1, 2, 4, 3, 5, 5, 6])
+    assert check_order(raw)  # the order problem is still reported
+    assert check_continuity(normalize(raw)) == []
+
+
+def test_gaps_are_reported_per_source():
+    fdr = make_stream([1, 2, 5], "FDR")
+    nav = make_stream([1, 3], "NAVIGATION")
+    assert ranges(check_continuity(fdr + nav)) == [
+        (FindingCode.SEQUENCE_GAP_DETECTED, "FDR", 3, 4),
+        (FindingCode.SEQUENCE_GAP_DETECTED, "NAVIGATION", 2, 2),
+    ]
+
+
+# --- check_recoverability (FR-08) ---
+
+
+def test_recoverable_from_backup_ac_04_2():
+    primary = make_stream(list(range(1, 1201)) + list(range(1245, 1300)), "FDR")
+    gaps = check_continuity(primary)
+    backups = {"TELEMETRY": make_stream(range(1, 1300), "TELEMETRY")}
+    result = check_recoverability(gaps, backups)
+    assert ranges(result) == [(FindingCode.RECOVERABLE_FROM_SECONDARY, "FDR", 1201, 1244)]
+    assert result[0].observed_value == "TELEMETRY"
+
+
+def test_unrecoverable_ac_04_3():
+    gaps = check_continuity(make_stream([1, 2, 10], "FDR"))
+    backups = {"TELEMETRY": make_stream([1, 2, 10], "TELEMETRY")}
+    assert ranges(check_recoverability(gaps, backups)) == [
+        (FindingCode.UNRECOVERABLE_GAP, "FDR", 3, 9)
+    ]
+
+
+def test_no_backups_means_unrecoverable():
+    gaps = check_continuity(make_stream([1, 3]))
+    assert ranges(check_recoverability(gaps, {})) == [(FindingCode.UNRECOVERABLE_GAP, "FDR", 2, 2)]
+
+
+def test_partial_data_loss_s_06():
+    primary = make_stream(range(1, 1451), "FDR")
+    secondary = make_stream(range(1, 2001), "TELEMETRY")
+    gaps = check_continuity(primary, expected_last_seq=2000)
+    assert ranges(check_recoverability(gaps, {"TELEMETRY": secondary})) == [
+        (FindingCode.RECOVERABLE_FROM_SECONDARY, "FDR", 1451, 2000)
+    ]
+
+
+def test_partially_covered_range_is_split():
+    gaps = check_continuity(make_stream([1, 11], "FDR"))  # gap 2..10
+    backups = {
+        "TELEMETRY": make_stream(range(1, 6), "TELEMETRY"),  # holds 2..5
+        "NAVIGATION": make_stream(range(4, 8), "NAVIGATION"),  # holds 4..7
+    }
+    result = check_recoverability(gaps, backups)
+    assert [(f.finding_code, f.start_seq, f.end_seq, f.observed_value) for f in result] == [
+        (FindingCode.RECOVERABLE_FROM_SECONDARY, 2, 3, "TELEMETRY"),
+        (FindingCode.RECOVERABLE_FROM_SECONDARY, 4, 5, "NAVIGATION, TELEMETRY"),
+        (FindingCode.RECOVERABLE_FROM_SECONDARY, 6, 7, "NAVIGATION"),
+        (FindingCode.UNRECOVERABLE_GAP, 8, 10, "not found in any backup source"),
+    ]
+
+
+def test_source_is_not_its_own_backup():
+    fdr = make_stream([1, 3], "FDR")
+    gaps = check_continuity(fdr)
+    assert ranges(check_recoverability(gaps, {"FDR": fdr})) == [
+        (FindingCode.UNRECOVERABLE_GAP, "FDR", 2, 2)
+    ]
+
+
+def test_non_gap_findings_are_ignored():
+    findings = check_order(make_stream([1, 2, 2]))
+    assert check_recoverability(findings, {}) == []
+
+
+def test_recoverability_is_deterministic_regardless_of_backup_order():
+    gaps = check_continuity(make_stream([1, 5], "FDR"))
+    tel = make_stream(range(1, 6), "TELEMETRY")
+    nav = make_stream(range(1, 6), "NAVIGATION")
+    a = check_recoverability(gaps, {"TELEMETRY": tel, "NAVIGATION": nav})
+    b = check_recoverability(gaps, {"NAVIGATION": nav, "TELEMETRY": tel})
+    assert a == b
