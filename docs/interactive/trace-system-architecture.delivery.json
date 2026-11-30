@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "8464b928-d714-4587-a328-267abd671fe3",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\Serhat\\TRACE\\docs\\presentation\\interactive\\trace-system-architecture.architecture.json",
+  "output": "C:\\Users\\Serhat\\TRACE\\docs\\presentation\\interactive\\trace-system-architecture.html",
+  "specification": {
+    "sha256": "a604dbbcfa6062b9546ad42799af73d2dd27020aa631e0bd5956721dfa6447a3",
+    "bytes": 21886
+  },
+  "artifact": {
+    "sha256": "973ebcc857ca819b756d5be339b7831c56b85e545b449a08b8586ef64e76fc24",
+    "bytes": 984394
+  }
+}
