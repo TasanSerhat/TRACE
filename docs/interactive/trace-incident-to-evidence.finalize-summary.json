@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\Users\\Serhat\\TRACE\\docs\\presentation\\interactive\\trace-incident-to-evidence.workflow.json",
+    "sha256": "a24879c8f034db98f523632251c86ff99f2a94469d99a913b8712f03c5f88045",
+    "bytes": 14746
+  },
+  "artifact": {
+    "path": "C:\\Users\\Serhat\\TRACE\\docs\\presentation\\interactive\\trace-incident-to-evidence.html",
+    "sha256": "a1145261e99940d59678f735e0dc2fb1c622446a1d3bc5ec0cd6c366ea6770f6",
+    "bytes": 964951
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\Users\\Serhat\\TRACE\\docs\\presentation\\interactive\\trace-incident-to-evidence.finalize.json",
+    "summaryReceipt": "C:\\Users\\Serhat\\TRACE\\docs\\presentation\\interactive\\trace-incident-to-evidence.finalize-summary.json",
+    "browserCheckReceipt": "C:\\Users\\Serhat\\TRACE\\docs\\presentation\\interactive\\trace-incident-to-evidence.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.3",
+    "availableVersion": "3.3.2",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-30T22:02:34.600Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 2492,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}
