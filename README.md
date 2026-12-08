@@ -56,3 +56,8 @@ tests/           unit, scenarios (S-01..S-07), benchmarks (NFR-01..NFR-08)
 | 1 | `feat/sim-and-integrity` | simulation + integrity verification (FR-04, FR-05) |
 | 2 | `feat/continuity-and-consistency` | continuity + consistency (FR-06..FR-11) |
 | 3 | `feat/ingestion-and-orchestrator` | ingestor, orchestrator, exporter, CLI & timeline (FR-01..03, FR-12..14) |
+
+## License
+
+Copyright © 2026 Serhat Talha Taşan, Mehmet Akif Çalışkan, Alperen Özbek — **All Rights Reserved**.
+This repository is publicly visible strictly for academic grading and portfolio review. Copying, modifying, redistributing, or submitting any part of this project as academic coursework without prior written permission is prohibited. See [LICENSE](LICENSE) for details.
