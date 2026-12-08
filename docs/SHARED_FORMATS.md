@@ -50,6 +50,7 @@ One folder per scenario run, for example `output/s01/`:
 | `fdr.csv`, ... | same records as CSV; columns `sequence_no,timestamp,source_id,altitude_ft,speed_kt,prev_hash,hash` |
 | `checkpoints.json` | JSON list of checkpoint objects |
 | `labels.json` | ground truth written by the injector: list of `{"scenario": "S-01", "source_id": ..., "start_seq": ..., "end_seq": ..., "expected_code": ...}` |
+| `rules.json` | optional scenario rule config (`AuditRules` JSON with matching `public_key_hex`) |
 | `report.json` | audit output: list of findings (fields of `AuditFinding`) |
 
 `output/` is git-ignored: generated data is never committed.
@@ -61,12 +62,14 @@ objects from `contracts/models.py`. All analyzers return `list[AuditFinding]`.
 
 | Owner | Module | Function |
 |---|---|---|
-| 3 | `data/ingestor.py` | `load_records(path) -> list[InternalRecord]` (raises or returns `UNSUPPORTED_FORMAT_ERROR` / `SCHEMA_VALIDATION_ERROR` findings) |
-| 3 | `data/ingestor.py` | `load_checkpoints(path) -> list[SignedCheckpoint]` |
-| 3 | `data/exporter.py` | `export_report(findings, path) -> None` |
-| 3 | `application/orchestrator.py` | `run_audit(paths, rules) -> list[AuditFinding]` (the 6 steps of ARCHITECTURE.md 4.4) |
+| 3 | `data/ingestor.py` | `load_records(path) -> list[InternalRecord]`, `load_records_with_findings(path)`, `load_checkpoints(path)`, `load_rules(path)`, `IndustrialCsvAdapter` |
+| 3 | `data/exporter.py` | `export_report(findings, path) -> None`, `report_digest(findings) -> str` |
+| 3 | `application/orchestrator.py` | `run_audit(paths, rules) -> list[AuditFinding]` (6 steps of ARCHITECTURE.md 4.4), `validate_rules(rules)` |
+| 3 | `presentation/timeline.py` | `build_timeline(findings)`, `format_timeline(segments)` (FR-14) |
+| 3 | `presentation/dashboard.py` | `export_html_dashboard(findings, path)` (standalone HTML report & timeline) |
+| 3 | `presentation/cli.py` | `main(argv)` (`audit`, `simulate`, `evaluate`, `benchmark`) |
 | 1 | `domain/integrity.py` | `verify_integrity(records, checkpoints, rules) -> list[AuditFinding]` |
-| 2 | `domain/continuity.py` | `check_order(records)`, `normalize(records) -> list[InternalRecord]`, `check_continuity(records)`, `check_recoverability(gap_findings, backup_streams)` |
+| 2 | `domain/continuity.py` | `check_order(records)`, `normalize(records) -> list[InternalRecord]`, `check_continuity(records, expected_last_seq=None)`, `check_recoverability(gap_findings, backup_streams)` |
 | 2 | `domain/consistency.py` | `check_consistency(streams, rules)` |
 | 1 | `simulation/generator.py` | `generate(num_records) -> dict[str, list[InternalRecord]]` (keyed by source_id) |
 | 1 | `simulation/recorder.py` | `chain_and_checkpoint(records, rules, private_key) -> (records, checkpoints)` |
