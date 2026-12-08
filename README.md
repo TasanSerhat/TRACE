@@ -2,27 +2,57 @@
 
 ![CI](https://github.com/TasanSerhat/TRACE/actions/workflows/ci.yml/badge.svg)
 
-**Tamper-Resistant Record Audit & Cross-source Evidence Engine**: an audit engine for safety-critical event records, using a hash chain, signed Merkle checkpoints and cross-source consistency analysis. Case study: flight data (simulated).
+**Tamper-Resistant Record Audit & Cross-source Evidence Engine**: an audit engine for safety-critical event records, using a SHA-256 hash chain, Ed25519-signed Merkle checkpoints, continuity/recoverability analysis, and cross-source consistency verification. Case study: flight data (simulated).
 
-- Design and requirements: [ARCHITECTURE.md](ARCHITECTURE.md) (source: `docs/TRACE_Feasibility_Report_v4_EN.docx`)
+- Design and requirements: [ARCHITECTURE.md](ARCHITECTURE.md) (full report with diagrams: `docs/TRACE_Feasibility_Report_v5_EN.docx`)
+- Shared formats and module contracts: [docs/SHARED_FORMATS.md](docs/SHARED_FORMATS.md)
 - Team workflow and setup: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Interactive diagrams: `docs/interactive/trace-incident-to-evidence.html`, `docs/interactive/trace-system-architecture.html`
+
+## Quickstart
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+pip install -e .
+pytest
+```
+
+## CLI Usage
+
+```powershell
+# 1. Generate a simulated scenario package (clean, s01..s07, s06-unrecoverable)
+python -m trace_engine simulate --scenario s07 -o output/s07 -n 1200
+
+# 2. Audit a package directory (or individual .json / .csv files) and export report.json
+python -m trace_engine audit output/s07 -o output/s07/report.json
+
+# 3. Evaluate audit findings against ground-truth labels.json
+python -m trace_engine evaluate output/s07
+
+# 4. Run Section 8.2 performance, storage-overhead, detection, and recovery metrics
+python -m trace_engine benchmark
+```
 
 ## Structure
-```
+
+```text
 src/trace_engine/
-  contracts/     shared data models and finding codes
-  presentation/  CLI                                   (Member 3)
-  application/   AuditOrchestrator                     (Member 3)
-  domain/        integrity / continuity / consistency  (Members 1, 2)
-  data/          ingestor, exporter                    (Member 3)
-  simulation/    generator, recorder, injector         (Member 1)
-configs/         default audit rules
-tests/           unit, scenarios (S-01..S-07), benchmarks
+  contracts/     shared immutable data models, finding codes, hash helper
+  presentation/  CLI (audit, simulate, evaluate, benchmark) & FR-14 timeline (Member 3)
+  application/   6-step AuditOrchestrator & FR-12 rule validation            (Member 3)
+  domain/        integrity / continuity / consistency analyzers              (Members 1, 2)
+  data/          RecordIngestor (JSON, CSV, Industrial CSV) & ReportExporter (Member 3)
+  simulation/    flight generator, hash/Merkle recorder, S-01..S-07 injector (Member 1)
+configs/         default audit rules (configs/default_rules.json)
+tests/           unit, scenarios (S-01..S-07), benchmarks (NFR-01..NFR-08)
 ```
 
 ## Team
+
 | Member | Branch | Scope |
 |---|---|---|
 | 1 | `feat/sim-and-integrity` | simulation + integrity verification (FR-04, FR-05) |
 | 2 | `feat/continuity-and-consistency` | continuity + consistency (FR-06..FR-11) |
-| 3 | `feat/ingestion-and-orchestrator` | ingestor, orchestrator, exporter, CLI (FR-01..03, FR-13, FR-14) |
+| 3 | `feat/ingestion-and-orchestrator` | ingestor, orchestrator, exporter, CLI & timeline (FR-01..03, FR-12..14) |
