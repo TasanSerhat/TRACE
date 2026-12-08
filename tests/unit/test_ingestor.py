@@ -174,3 +174,108 @@ def test_industrial_csv_adapter_nfr_07(tmp_path):
     assert all(isinstance(r, InternalRecord) for r in records)
     assert records[0].source_id == "PLC_01"
     assert records[0].data == {"temperature_c": 73.0, "pressure_bar": 6.5}
+
+
+def test_ingestor_defensive_edge_cases(tmp_path):
+    # Directory passed as record file -> UNSUPPORTED_FORMAT_ERROR
+    _, dir_findings = load_records_with_findings(tmp_path)
+    assert [f.finding_code for f in dir_findings] == [FindingCode.UNSUPPORTED_FORMAT_ERROR]
+
+    # Empty CSV -> UNSUPPORTED_FORMAT_ERROR
+    empty_csv = tmp_path / "empty.csv"
+    empty_csv.write_text("", encoding="utf-8")
+    _, empty_findings = load_records_with_findings(empty_csv)
+    assert [f.finding_code for f in empty_findings] == [FindingCode.UNSUPPORTED_FORMAT_ERROR]
+
+    # JSON with non-dict entry and wrong field types -> SCHEMA_VALIDATION_ERROR
+    bad_json = tmp_path / "bad_types.json"
+    bad_json.write_text(
+        json.dumps(
+            [
+                "not_a_dict",
+                {
+                    "sequence_no": True,
+                    "timestamp": "abc",
+                    "source_id": "",
+                    "data": {},
+                    "prev_hash": "",
+                    "hash": "",
+                },
+                {
+                    "sequence_no": 1,
+                    "timestamp": 100.0,
+                    "source_id": "FDR",
+                    "data": {"altitude_ft": "bad"},
+                    "prev_hash": GENESIS_HASH,
+                    "hash": "abc",
+                },
+            ]
+        ),
+        encoding="utf-8",
+    )
+    recs, bad_findings = load_records_with_findings(bad_json)
+    assert recs == []
+    assert len(bad_findings) == 3
+    assert all(f.finding_code is FindingCode.SCHEMA_VALIDATION_ERROR for f in bad_findings)
+
+    # Checkpoints edge cases: missing file, wrong suffix, non-list JSON, bad types
+    _, cp_miss = load_checkpoints_with_findings(tmp_path / "no_cp.json")
+    assert [f.finding_code for f in cp_miss] == [FindingCode.UNSUPPORTED_FORMAT_ERROR]
+
+    cp_txt = tmp_path / "cp.txt"
+    cp_txt.write_text("[]", encoding="utf-8")
+    _, cp_ext = load_checkpoints_with_findings(cp_txt)
+    assert [f.finding_code for f in cp_ext] == [FindingCode.UNSUPPORTED_FORMAT_ERROR]
+
+    cp_obj = tmp_path / "cp_obj.json"
+    cp_obj.write_text("{}", encoding="utf-8")
+    _, cp_not_list = load_checkpoints_with_findings(cp_obj)
+    assert [f.finding_code for f in cp_not_list] == [FindingCode.UNSUPPORTED_FORMAT_ERROR]
+
+    cp_bad_types = tmp_path / "cp_bad_types.json"
+    cp_bad_types.write_text(
+        json.dumps(
+            [
+                "not_a_dict",
+                {
+                    "source_id": "",
+                    "start_seq": "a",
+                    "end_seq": False,
+                    "merkle_root": "",
+                    "signature_hex": 123,
+                },
+            ]
+        ),
+        encoding="utf-8",
+    )
+    _, cp_schema = load_checkpoints_with_findings(cp_bad_types)
+    assert len(cp_schema) == 2
+    assert all(f.finding_code is FindingCode.SCHEMA_VALIDATION_ERROR for f in cp_schema)
+    with pytest.raises(IngestionError):
+        load_checkpoints(cp_bad_types)
+
+    # IndustrialCsvAdapter invalid header, empty file, and bad row
+    ind_empty = tmp_path / "ind_empty.csv"
+    ind_empty.write_text("", encoding="utf-8")
+    _, ind_e = load_records_with_findings(ind_empty, adapter=IndustrialCsvAdapter())
+    assert [f.finding_code for f in ind_e] == [FindingCode.UNSUPPORTED_FORMAT_ERROR]
+
+    ind_bad_hdr = tmp_path / "ind_hdr.csv"
+    ind_bad_hdr.write_text("seq,epoch_ts\n1,100.0\n", encoding="utf-8")
+    _, ind_h = load_records_with_findings(ind_bad_hdr, adapter=IndustrialCsvAdapter())
+    assert [f.finding_code for f in ind_h] == [FindingCode.SCHEMA_VALIDATION_ERROR]
+
+    ind_bad_row = tmp_path / "ind_row.csv"
+    ind_bad_row.write_text(
+        "seq,epoch_ts,device_id,temperature_c,prev_hash,hash\n"
+        "bad,not_ts,,nan,,\n",
+        encoding="utf-8",
+    )
+    _, ind_r = load_records_with_findings(ind_bad_row, adapter=IndustrialCsvAdapter())
+    assert [f.finding_code for f in ind_r] == [FindingCode.SCHEMA_VALIDATION_ERROR]
+
+    # load_rules rejects non-object JSON with TypeError
+    bad_rules = tmp_path / "list_rules.json"
+    bad_rules.write_text("[]", encoding="utf-8")
+    with pytest.raises(TypeError):
+        load_rules(bad_rules)

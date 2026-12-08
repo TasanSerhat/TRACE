@@ -62,3 +62,46 @@ def test_nfr_03_100_runs_produce_identical_json_report_digest(tmp_path):
     baseline_digest = report_digest(run_audit(tmp_path, rules))
     for _ in range(99):
         assert report_digest(run_audit(tmp_path, rules)) == baseline_digest
+
+
+def test_section_8_2_multi_seed_zero_false_alarm_and_recovery_rate(tmp_path):
+    """Verify 0% false alarms across multiple random seeds and 100% recovery classification."""
+    priv, pub_hex = generate_keypair()
+    rules = AuditRules(checkpoint_interval_n=100, public_key_hex=pub_hex)
+
+    for seed in (1, 7, 42, 99, 2026):
+        streams, cps = chain_and_checkpoint(generate(200, seed=seed), rules, priv)
+        seed_dir = tmp_path / f"seed_{seed}"
+        write_scenario_package(seed_dir, streams, cps, [])
+        findings = run_audit(seed_dir, rules)
+        non_green = [
+            f
+            for f in findings
+            if f.finding_code not in {FindingCode.INTEGRITY_VERIFIED, FindingCode.CONSISTENT}
+        ]
+        assert non_green == [], f"Unexpected false alarm for seed={seed}: {non_green}"
+
+    # Verify partial-backup split recoverability rate (half recoverable, half unrecoverable):
+    # FDR ends at 100 while verified backups TELEMETRY & NAVIGATION end at 150 (out of 200).
+    base_streams, base_cps = chain_and_checkpoint(generate(200, seed=42), rules, priv)
+    partial_streams = {
+        "FDR": [r for r in base_streams["FDR"] if r.sequence_no <= 100],
+        "TELEMETRY": [r for r in base_streams["TELEMETRY"] if r.sequence_no <= 150],
+        "NAVIGATION": [r for r in base_streams["NAVIGATION"] if r.sequence_no <= 150],
+    }
+    valid_cps = [cp for cp in base_cps if cp.end_seq <= 100]
+    part_dir = tmp_path / "partial_recovery"
+    write_scenario_package(part_dir, partial_streams, valid_cps, [])
+
+    findings = run_audit(part_dir, rules, expected_last_seq=200)
+    fdr_rec = [
+        (f.finding_code, f.start_seq, f.end_seq)
+        for f in findings
+        if f.source_id == "FDR"
+        and f.finding_code
+        in {FindingCode.RECOVERABLE_FROM_SECONDARY, FindingCode.UNRECOVERABLE_GAP}
+    ]
+    assert fdr_rec == [
+        (FindingCode.RECOVERABLE_FROM_SECONDARY, 101, 150),
+        (FindingCode.UNRECOVERABLE_GAP, 151, 200),
+    ]

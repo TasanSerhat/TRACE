@@ -41,3 +41,26 @@ def test_layered_dependency_boundaries_are_respected():
             assert not forbidden, (
                 f"{py_file.relative_to(SRC_ROOT)} imports forbidden layer(s): {sorted(forbidden)}"
             )
+
+
+def test_nfr_08_only_standard_crypto_libraries_are_used():
+    """Verify code uses only standard mature crypto libraries (hashlib, cryptography)."""
+    disallowed_crypto = {"Crypto", "Cryptodome", "nacl", "ecdsa", "rsa", "OpenSSL"}
+    crypto_imports_found: set[str] = set()
+    for py_file in SRC_ROOT.rglob("*.py"):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module:
+                top = node.module.split(".")[0]
+                assert top not in disallowed_crypto, f"Disallowed crypto import {top} in {py_file}"
+                if top in {"hashlib", "cryptography"}:
+                    crypto_imports_found.add(top)
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    top = alias.name.split(".")[0]
+                    assert top not in disallowed_crypto, (
+                        f"Disallowed crypto import {top} in {py_file}"
+                    )
+                    if top in {"hashlib", "cryptography"}:
+                        crypto_imports_found.add(top)
+    assert crypto_imports_found == {"hashlib", "cryptography"}
