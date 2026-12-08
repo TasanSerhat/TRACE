@@ -22,16 +22,16 @@ pytest
 ## CLI Usage
 
 ```powershell
-# 1. Generate a simulated scenario package (clean, s01..s07, s06-unrecoverable)
-python -m trace_engine simulate --scenario s07 -o output/s07 -n 1200
+# 1. Generate a simulated scenario package (clean, s01..s07, s06-unrecoverable, combined)
+python -m trace_engine simulate --scenario combined -o output/combined -n 600
 
-# 2. Audit a package directory (or individual .json / .csv files) and export report.json
-python -m trace_engine audit output/s07 -o output/s07/report.json
+# 2. Audit a package directory (or individual .json/.csv files), export JSON & HTML dashboard
+python -m trace_engine audit output/combined -o output/combined/report.json --html-report output/combined/dashboard.html
 
 # 3. Evaluate audit findings against ground-truth labels.json
-python -m trace_engine evaluate output/s07
+python -m trace_engine evaluate output/combined
 
-# 4. Run Section 8.2 performance, storage-overhead, detection, and recovery metrics
+# 4. Run Section 8.2 performance, storage-overhead, detection, false-alarm, and recovery metrics
 python -m trace_engine benchmark
 ```
 

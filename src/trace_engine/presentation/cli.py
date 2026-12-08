@@ -27,6 +27,7 @@ from trace_engine.application.orchestrator import (
 )
 from trace_engine.contracts.codes import FindingCode, TimelineStatus
 from trace_engine.contracts.models import AuditFinding, AuditRules
+from trace_engine.presentation.dashboard import export_html_dashboard
 from trace_engine.presentation.timeline import build_timeline, classify_finding, format_timeline
 
 SCENARIO_CHOICES = (
@@ -39,6 +40,7 @@ SCENARIO_CHOICES = (
     "s06",
     "s06-unrecoverable",
     "s07",
+    "combined",
 )
 
 
@@ -153,6 +155,16 @@ def _cmd_audit(args: argparse.Namespace) -> int:
         )
     )
 
+    if args.html_report is not None:
+        digest = compute_report_digest(findings)
+        export_html_dashboard(
+            findings,
+            args.html_report,
+            source_counts=source_counts,
+            report_sha256=digest,
+        )
+        print(f"HTML dashboard written to: {args.html_report}")
+
     if any(f.finding_code is FindingCode.INVALID_CONFIGURATION_PARAMETER for f in findings):
         return 2
     return 0
@@ -225,6 +237,31 @@ def _cmd_simulate(args: argparse.Namespace) -> int:
             start_seq=start_seq,
             end_seq=end_seq,
         )
+    elif scenario == "combined":
+        # US-07 combined multi-fault end-to-end scenario (S-07 + S-01 + S-04 + S-05 + S-02).
+        s7_start = min(40, max(1, num_records // 10))
+        s7_end = min(s7_start + 5, num_records)
+        streams, checkpoints, lbl_s07 = inject_s07_cross_source_contradiction(
+            streams,
+            checkpoints,
+            rules,
+            priv_key,
+            source_id="NAVIGATION",
+            start_seq=s7_start,
+            end_seq=s7_end,
+        )
+        s1_seq = min(150, max(10, num_records // 4))
+        streams, lbl_s01 = inject_s01_value_modification(streams, source_id="FDR", seq=s1_seq)
+        s4_seq = min(220, max(20, num_records // 2))
+        streams, lbl_s04 = inject_s04_reordering(streams, source_id="FDR", seq=s4_seq)
+        s5_seq = min(260, max(30, int(num_records * 0.65)))
+        streams, lbl_s05 = inject_s05_duplication(streams, source_id="FDR", seq=s5_seq)
+        s2_start = min(310, max(40, int(num_records * 0.8)))
+        s2_end = min(s2_start + 10, num_records - 1)
+        streams, lbl_s02 = inject_s02_record_deletion(
+            streams, source_id="FDR", start_seq=s2_start, end_seq=s2_end
+        )
+        labels = lbl_s07 + lbl_s01 + lbl_s04 + lbl_s05 + lbl_s02
 
     out_dir = Path(args.output_dir)
     write_scenario_package(out_dir, streams, checkpoints, labels)
@@ -432,6 +469,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_audit.add_argument("--checkpoints", help="Path to checkpoints.json (auto-detected for dirs)")
     p_audit.add_argument("--rules", help="Path to rules JSON (default: <dir>/rules.json or default)")
     p_audit.add_argument("-o", "--output", help="Write structured JSON forensic report (FR-13)")
+    p_audit.add_argument(
+        "--html-report",
+        help="Write standalone interactive HTML forensic dashboard & timeline (FR-14)",
+    )
     p_audit.add_argument(
         "--format",
         choices=("json", "csv"),
