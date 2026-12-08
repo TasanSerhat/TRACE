@@ -67,7 +67,8 @@ objects from `contracts/models.py`. All analyzers return `list[AuditFinding]`.
 | 3 | `application/orchestrator.py` | `run_audit(paths, rules) -> list[AuditFinding]` (6 steps of ARCHITECTURE.md 4.4), `validate_rules(rules)` |
 | 3 | `presentation/timeline.py` | `build_timeline(findings)`, `format_timeline(segments)` (FR-14) |
 | 3 | `presentation/dashboard.py` | `export_html_dashboard(findings, path)` (standalone HTML report & timeline) |
-| 3 | `presentation/cli.py` | `main(argv)` (`audit`, `simulate`, `evaluate`, `benchmark`) |
+| 3 | `presentation/web.py` | `serve_ui(host, port)` (interactive local Web UI workbench, EN / TR) |
+| 3 | `presentation/cli.py` | `main(argv)` (`ui`, `audit`, `simulate`, `evaluate`, `benchmark`) |
 | 1 | `domain/integrity.py` | `verify_integrity(records, checkpoints, rules) -> list[AuditFinding]` |
 | 2 | `domain/continuity.py` | `check_order(records)`, `normalize(records) -> list[InternalRecord]`, `check_continuity(records, expected_last_seq=None)`, `check_recoverability(gap_findings, backup_streams)` |
 | 2 | `domain/consistency.py` | `check_consistency(streams, rules)` |

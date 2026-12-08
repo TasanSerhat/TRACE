@@ -19,6 +19,15 @@ pip install -e .
 pytest
 ```
 
+## Interactive Web UI (Recommended)
+
+Launch the local interactive workbench (EN / TR toggle, scenario simulator, live manual tampering, multi-source altitude/speed chart, file upload, GREEN/YELLOW/RED timeline, and benchmark runner):
+
+```powershell
+python -m trace_engine ui
+# Opens http://127.0.0.1:8000 in your browser (zero extra dependencies)
+```
+
 ## CLI Usage
 
 ```powershell

@@ -29,6 +29,7 @@ from trace_engine.contracts.codes import FindingCode, TimelineStatus
 from trace_engine.contracts.models import AuditFinding, AuditRules
 from trace_engine.presentation.dashboard import export_html_dashboard
 from trace_engine.presentation.timeline import build_timeline, classify_finding, format_timeline
+from trace_engine.presentation.web import serve_ui
 
 SCENARIO_CHOICES = (
     "clean",
@@ -510,6 +511,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--quick", action="store_true", help="Run smaller 3k/10k sizes for quick verification"
     )
     p_bench.set_defaults(func=_cmd_benchmark)
+
+    p_ui = sub.add_parser("ui", help="Launch interactive local Web UI workbench (EN / TR)")
+    p_ui.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
+    p_ui.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000)")
+    p_ui.add_argument("--no-browser", action="store_true", help="Do not auto-open the browser")
+    p_ui.set_defaults(
+        func=lambda a: serve_ui(host=a.host, port=a.port, open_browser=not a.no_browser)
+    )
 
     return parser
 
