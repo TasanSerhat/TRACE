@@ -277,3 +277,54 @@ def test_recoverability_is_deterministic_regardless_of_backup_order():
     a = check_recoverability(gaps, {"TELEMETRY": tel, "NAVIGATION": nav})
     b = check_recoverability(gaps, {"NAVIGATION": nav, "TELEMETRY": tel})
     assert a == b
+
+
+def test_huge_forged_sequence_number_does_not_stall_recoverability():
+    # A single forged sequence number creates a gap of ~10**9 records; classifying it must
+    # not walk the range number by number.
+    fdr = make_stream([1, 2, 10**9], "FDR")
+    tel = make_stream([3, 4, 6], "TELEMETRY")
+    gaps = check_continuity(fdr)
+    assert ranges(check_recoverability(gaps, {"TELEMETRY": tel})) == [
+        (FindingCode.RECOVERABLE_FROM_SECONDARY, "FDR", 3, 4),
+        (FindingCode.UNRECOVERABLE_GAP, "FDR", 5, 5),
+        (FindingCode.RECOVERABLE_FROM_SECONDARY, "FDR", 6, 6),
+        (FindingCode.UNRECOVERABLE_GAP, "FDR", 7, 10**9 - 1),
+    ]
+
+
+def test_recoverability_matches_per_record_reference():
+    import random
+
+    def reference(gap, backups):
+        # One holder tuple per missing record, merged into runs.
+        out = []
+        for seq in range(gap.start_seq, gap.end_seq + 1):
+            holders = tuple(s for s in sorted(backups) if seq in backups[s])
+            if out and out[-1][2] == holders and out[-1][1] == seq - 1:
+                out[-1][1] = seq
+            else:
+                out.append([seq, seq, holders])
+        return [(a, b, h) for a, b, h in out]
+
+    rng = random.Random(7)
+    for _ in range(200):
+        fdr = make_stream(sorted(rng.sample(range(1, 40), 8)), "FDR")
+        backups = {
+            sid: make_stream(sorted(rng.sample(range(1, 40), rng.randint(0, 25))), sid)
+            for sid in ("TELEMETRY", "NAVIGATION")
+        }
+        gaps = check_continuity(fdr, expected_last_seq=40)
+        seqs = {sid: {r.sequence_no for r in s} for sid, s in backups.items()}
+        expected = [row for gap in gaps for row in reference(gap, seqs)]
+        got = [
+            (
+                f.start_seq,
+                f.end_seq,
+                ()
+                if f.finding_code is FindingCode.UNRECOVERABLE_GAP
+                else tuple(f.observed_value.split(", ")),
+            )
+            for f in check_recoverability(gaps, backups)
+        ]
+        assert got == expected
