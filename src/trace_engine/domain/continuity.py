@@ -8,6 +8,7 @@ Audit order (Section 4.4):
            ``check_recoverability`` classifies them using backup sources (FR-08).
 """
 
+from bisect import bisect_left, bisect_right
 from itertools import pairwise
 
 from trace_engine.contracts.codes import FindingCode
@@ -229,9 +230,12 @@ def check_recoverability(
     If backups cover only part of a range, the range is split: each sub-range gets its
     own finding, naming the backup sources that hold it, or ``UNRECOVERABLE_GAP``.
     Findings that are not ``SEQUENCE_GAP_DETECTED`` are ignored.
+
+    Work grows with the number of backup records inside a range, not with the range's
+    width, so a forged huge sequence number (e.g. 10**9) cannot stall the audit.
     """
     available = {
-        source_id: {record.sequence_no for record in stream}
+        source_id: sorted({record.sequence_no for record in stream})
         for source_id, stream in sorted(backup_streams.items())
     }
 
@@ -241,14 +245,26 @@ def check_recoverability(
             continue
         backups = {sid: seqs for sid, seqs in available.items() if sid != gap.source_id}
 
+        # Holder sets can only change where a backup's coverage starts or stops, so only
+        # those points (plus the start of the gap) need to be examined.
+        inside: dict[str, set[int]] = {}
+        boundaries = {gap.start_seq}
+        for sid, seqs in backups.items():
+            lo = bisect_left(seqs, gap.start_seq)
+            hi = bisect_right(seqs, gap.end_seq)
+            inside[sid] = set(seqs[lo:hi])
+            for seq in seqs[lo:hi]:
+                boundaries.update((seq, seq + 1))
+        points = sorted(b for b in boundaries if b <= gap.end_seq)
+
         run_start = gap.start_seq
         run_holders: tuple[str, ...] | None = None
-        for seq in range(gap.start_seq, gap.end_seq + 1):
-            holders = tuple(sid for sid, seqs in backups.items() if seq in seqs)
+        for point in points:
+            holders = tuple(sid for sid in backups if point in inside[sid])
             if holders != run_holders:
                 if run_holders is not None:
-                    findings.append(_recoverability_finding(gap, run_start, seq - 1, run_holders))
-                run_start, run_holders = seq, holders
+                    findings.append(_recoverability_finding(gap, run_start, point - 1, run_holders))
+                run_start, run_holders = point, holders
         if run_holders is not None:
             findings.append(_recoverability_finding(gap, run_start, gap.end_seq, run_holders))
     return findings
